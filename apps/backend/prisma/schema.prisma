@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String    @id @default(uuid())
+  name       String
+  phone      String    @unique
+  email      String    @unique
+  password   String
+  role       Role      @default(CONSUMER)
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  farms      Farm[]
+  orders     Order[]
+}
+
+model Farm {
+  id           String       @id @default(uuid())
+  userId       String
+  name         String
+  location     String
+  bio          String?
+  rating       Float        @default(0.0)
+  verified     Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  user         User         @relation(fields: [userId], references: [id])
+  listings     Listing[]
+  traceBatches TraceBatch[]
+}
+
+model Listing {
+  id           String       @id @default(uuid())
+  farmId       String
+  name         String
+  category     String
+  price        Float
+  unit         String
+  quantity     Int
+  harvestDate  DateTime?
+  imageUrl     String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  farm         Farm         @relation(fields: [farmId], references: [id])
+  orderItems   OrderItem[]
+  traceBatches TraceBatch[]
+}
+
+model Order {
+  id              String      @id @default(uuid())
+  consumerId      String
+  status          OrderStatus @default(PENDING)
+  totalAmount     Float
+  deliveryAddress String
+  deliveryWindow  String
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  delivery        Delivery?
+  consumer        User        @relation(fields: [consumerId], references: [id])
+  orderItems      OrderItem[]
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String
+  listingId String
+  quantity  Int
+  unitPrice Float
+  batchId   String?
+  listing   Listing @relation(fields: [listingId], references: [id])
+  order     Order   @relation(fields: [orderId], references: [id])
+}
+
+model TraceBatch {
+  id          String       @id @default(uuid())
+  listingId   String
+  farmId      String
+  harvestDate DateTime
+  plotId      String
+  inputsUsed  String[]
+  qrCodeUrl   String?
+  createdAt   DateTime     @default(now())
+  farm        Farm         @relation(fields: [farmId], references: [id])
+  listing     Listing      @relation(fields: [listingId], references: [id])
+  events      TraceEvent[]
+}
+
+model TraceEvent {
+  id        String     @id @default(uuid())
+  batchId   String
+  eventType String
+  timestamp DateTime
+  actorId   String
+  notes     String?
+  batch     TraceBatch @relation(fields: [batchId], references: [id])
+}
+
+model Delivery {
+  id           String         @id @default(uuid())
+  orderId      String         @unique
+  courierId    String?
+  status       DeliveryStatus @default(PENDING)
+  dispatchedAt DateTime?
+  deliveredAt  DateTime?
+  photoUrl     String?
+  order        Order          @relation(fields: [orderId], references: [id])
+}
+
+enum Role {
+  CONSUMER
+  FARMER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  DISPATCHED
+  DELIVERED
+  CANCELLED
+}
+
+enum DeliveryStatus {
+  PENDING
+  PICKED_UP
+  IN_TRANSIT
+  DELIVERED
+  FAILED
+}
